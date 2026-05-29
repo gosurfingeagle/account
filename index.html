@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0f1117" />
+<title>記帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#0f1117;--bg2:#1a1d27;--bg3:#22263a;
+  --green:#22d37a;--green-dim:#1a9e5c;--green-glow:rgba(34,211,122,.15);
+  --red:#ff5c5c;--red-dim:#c43c3c;
+  --blue:#4da3ff;--amber:#f5a623;
+  --text:#f0f2f8;--text2:#8a90a8;--text3:#4a5068;
+  --border:#2a2f45;--border2:#333855;
+  --radius:16px;--radius-sm:10px;
+  --font:'Noto Sans TC',sans-serif;--mono:'DM Mono',monospace;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font);}
+/* ── Layout ── */
+#app{display:flex;flex-direction:column;height:100dvh;height:100vh;}
+#topbar{flex-shrink:0;padding:env(safe-area-inset-top,12px) 20px 12px;background:var(--bg);border-bottom:1px solid var(--border);}
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 80px;}
+#bottomnav{flex-shrink:0;display:flex;background:var(--bg2);border-top:1px solid var(--border);padding:8px 0 env(safe-area-inset-bottom,8px);}
+
+/* ── Topbar ── */
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;}
+.app-title{font-size:18px;font-weight:700;letter-spacing:.02em;}
+.app-title span{color:var(--green);}
+.topbar-actions{display:flex;gap:10px;}
+.icon-btn{width:36px;height:36px;border-radius:10px;background:var(--bg3);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);font-size:18px;}
+.icon-btn:active{opacity:.7;}
+
+/* ── Bottomnav ── */
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;cursor:pointer;color:var(--text3);font-size:10px;font-weight:500;transition:color .15s;}
+.nav-item svg{width:22px;height:22px;}
+.nav-item.active{color:var(--green);}
+
+/* ── Pages ── */
+.page{display:none;padding:16px 16px 0;}
+.page.active{display:block;}
+
+/* ── Summary Cards ── */
+.month-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.month-label{font-size:13px;color:var(--text2);font-weight:500;}
+.month-nav{display:flex;gap:6px;}
+.month-nav button{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:4px 10px;border-radius:8px;font-size:12px;cursor:pointer;}
+.month-nav button:active{opacity:.7;}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.summary-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;}
+.summary-card.wide{grid-column:1/-1;}
+.s-label{font-size:11px;color:var(--text2);margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase;}
+.s-val{font-size:22px;font-weight:700;font-family:var(--mono);}
+.s-val.income{color:var(--green);}
+.s-val.expense{color:var(--red);}
+.s-val.net.pos{color:var(--green);}
+.s-val.net.neg{color:var(--red);}
+.s-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+
+/* ── Section title ── */
+.sec-title{font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:20px 0 10px;}
+
+/* ── Transaction rows ── */
+.txn-group-date{font-size:11px;color:var(--text3);padding:10px 0 6px;font-weight:500;}
+.txn-row{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:7px;cursor:pointer;transition:background .1s;}
+.txn-row:active{background:var(--bg3);}
+.txn-icon{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.txn-icon.expense{background:rgba(255,92,92,.15);}
+.txn-icon.income{background:rgba(34,211,122,.12);}
+.txn-icon.transfer{background:rgba(77,163,255,.12);}
+.txn-body{flex:1;min-width:0;}
+.txn-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.txn-meta{font-size:11px;color:var(--text2);margin-top:2px;}
+.txn-amt{font-family:var(--mono);font-size:14px;font-weight:500;white-space:nowrap;}
+.txn-amt.expense{color:var(--red);}
+.txn-amt.income{color:var(--green);}
+.txn-amt.transfer{color:var(--blue);}
+
+/* ── Account cards ── */
+.acct-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.acct-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+.acct-emoji{font-size:24px;margin-bottom:8px;}
+.acct-name{font-size:13px;font-weight:700;margin-bottom:2px;}
+.acct-tag{font-size:10px;color:var(--text3);background:var(--bg3);padding:2px 6px;border-radius:5px;display:inline-block;margin-bottom:10px;}
+.acct-balance{font-size:18px;font-weight:700;font-family:var(--mono);}
+.acct-balance.neg{color:var(--red);}
+.acct-balance.pos{color:var(--text);}
+
+/* ── Mic FAB ── */
+#mic-fab{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);right:20px;width:60px;height:60px;border-radius:50%;background:var(--green);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(34,211,122,.4);z-index:50;transition:transform .15s,background .15s;}
+#mic-fab:active{transform:scale(.93);}
+#mic-fab.recording{background:var(--red);animation:pulse 1s infinite;}
+#mic-fab svg{width:26px;height:26px;color:#000;}
+@keyframes pulse{0%,100%{box-shadow:0 4px 20px rgba(255,92,92,.4);}50%{box-shadow:0 4px 32px rgba(255,92,92,.7);}}
+
+/* ── Voice modal ── */
+#voice-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;flex-direction:column;align-items:center;justify-content:flex-end;backdrop-filter:blur(4px);}
+#voice-modal.open{display:flex;}
+.voice-sheet{background:var(--bg2);border-radius:24px 24px 0 0;border:1px solid var(--border2);border-bottom:none;width:100%;max-width:480px;padding:24px 24px calc(env(safe-area-inset-bottom,16px)+16px);animation:slideUp .25s ease;}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+.voice-status{text-align:center;font-size:13px;color:var(--text2);margin-bottom:16px;}
+.voice-transcript{min-height:60px;background:var(--bg3);border-radius:12px;padding:14px;font-size:15px;color:var(--text);line-height:1.6;margin-bottom:16px;border:1px solid var(--border2);}
+.voice-transcript.placeholder{color:var(--text3);}
+.voice-wave{display:flex;align-items:center;justify-content:center;gap:4px;height:40px;margin-bottom:16px;}
+.wave-bar{width:4px;border-radius:2px;background:var(--green);animation:wave 1s ease-in-out infinite;}
+.wave-bar:nth-child(1){animation-delay:0s;}
+.wave-bar:nth-child(2){animation-delay:.1s;}
+.wave-bar:nth-child(3){animation-delay:.2s;}
+.wave-bar:nth-child(4){animation-delay:.3s;}
+.wave-bar:nth-child(5){animation-delay:.4s;}
+@keyframes wave{0%,100%{height:8px;}50%{height:32px;}}
+.voice-wave.idle .wave-bar{animation:none;height:8px;background:var(--text3);}
+.voice-actions{display:flex;gap:10px;}
+.v-btn{flex:1;padding:13px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--font);}
+.v-btn.cancel{background:var(--bg3);color:var(--text2);}
+.v-btn.mic{background:var(--green);color:#000;}
+.v-btn.mic.recording{background:var(--red);color:#fff;}
+.v-btn.confirm{background:var(--green);color:#000;}
+.v-btn:active{opacity:.8;}
+.v-btn:disabled{opacity:.4;}
+
+/* ── AI result card ── */
+.ai-result{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:14px;display:none;}
+.ai-result.show{display:block;}
+.ai-result-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;}
+.ai-result-row:not(:last-child){border-bottom:1px solid var(--border);}
+.air-label{color:var(--text2);}
+.air-val{font-weight:500;color:var(--text);}
+.air-val.green{color:var(--green);}
+.air-val.red{color:var(--red);}
+
+/* ── Edit modal ── */
+#edit-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;display:none;flex-direction:column;align-items:center;justify-content:flex-end;backdrop-filter:blur(4px);}
+#edit-modal.open{display:flex;}
+.edit-sheet{background:var(--bg2);border-radius:24px 24px 0 0;border:1px solid var(--border2);border-bottom:none;width:100%;max-width:480px;padding:20px 20px calc(env(safe-area-inset-bottom,16px)+10px);animation:slideUp .2s ease;max-height:92vh;overflow-y:auto;}
+.edit-sheet h3{font-size:16px;font-weight:700;margin-bottom:16px;}
+.type-row{display:flex;gap:8px;margin-bottom:14px;}
+.type-chip{flex:1;padding:9px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;text-align:center;transition:all .15s;font-family:var(--font);}
+.type-chip.active-expense{background:rgba(255,92,92,.2);color:var(--red);border-color:var(--red-dim);}
+.type-chip.active-income{background:var(--green-glow);color:var(--green);border-color:var(--green-dim);}
+.type-chip.active-transfer{background:rgba(77,163,255,.15);color:var(--blue);border-color:#2a6fb0;}
+.form-field{margin-bottom:12px;}
+.form-field label{display:block;font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;}
+.form-field input,.form-field select{width:100%;padding:11px 13px;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-size:15px;font-family:var(--font);outline:none;}
+.form-field input:focus,.form-field select:focus{border-color:var(--green);}
+.form-field select option{background:var(--bg2);}
+.edit-actions{display:flex;gap:8px;margin-top:16px;}
+.e-btn{flex:1;padding:13px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--font);}
+.e-btn.cancel{background:var(--bg3);color:var(--text2);}
+.e-btn.del{background:rgba(255,92,92,.15);color:var(--red);}
+.e-btn.save{background:var(--green);color:#000;}
+.e-btn:active{opacity:.8;}
+
+/* ── Settings ── */
+.setting-group{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);}
+.setting-row:last-child{border-bottom:none;}
+.setting-label{font-size:14px;font-weight:500;}
+.setting-sub{font-size:12px;color:var(--text2);margin-top:2px;}
+.setting-row input[type=text],.setting-row input[type=password]{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text);padding:7px 10px;font-size:13px;font-family:var(--mono);width:180px;outline:none;}
+.setting-row input:focus{border-color:var(--green);}
+.action-btn{padding:10px 16px;border-radius:10px;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);}
+.action-btn.green{background:var(--green);color:#000;}
+.action-btn.red{background:rgba(255,92,92,.2);color:var(--red);}
+.action-btn.blue{background:rgba(77,163,255,.15);color:var(--blue);}
+.action-btn:active{opacity:.8;}
+.setting-group-title{font-size:11px;color:var(--text3);font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:0 0 8px;}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px)+80px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;z-index:999;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ── Stats ── */
+.cat-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.cat-name{font-size:13px;width:56px;flex-shrink:0;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cat-track{flex:1;height:7px;background:var(--bg3);border-radius:4px;overflow:hidden;}
+.cat-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+.cat-amt{font-size:12px;font-family:var(--mono);width:64px;text-align:right;color:var(--text);}
+
+/* ── Empty state ── */
+.empty-state{text-align:center;padding:48px 20px;color:var(--text3);}
+.empty-state .e-icon{font-size:40px;margin-bottom:12px;}
+.empty-state p{font-size:13px;line-height:1.6;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Topbar -->
+  <div id="topbar">
+    <div class="topbar-inner">
+      <div class="app-title">記帳<span>本</span></div>
+      <div class="topbar-actions">
+        <div class="icon-btn" onclick="openExportMenu()" title="匯出">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <div class="icon-btn" onclick="openEditModal(null)" title="手動新增">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="18" height="18"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div id="content">
+    <!-- Overview page -->
+    <div class="page active" id="page-home">
+      <div class="month-header">
+        <span class="month-label" id="month-label"></span>
+        <div class="month-nav">
+          <button onclick="changeMonth(-1)">‹</button>
+          <button onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="s-label">收入</div>
+          <div class="s-val income" id="s-income">NT$0</div>
+        </div>
+        <div class="summary-card">
+          <div class="s-label">支出</div>
+          <div class="s-val expense" id="s-expense">NT$0</div>
+        </div>
+        <div class="summary-card wide">
+          <div class="s-label">淨收支</div>
+          <div class="s-val net" id="s-net">NT$0</div>
+          <div class="s-sub" id="s-net-sub"></div>
+        </div>
+      </div>
+      <div class="sec-title">最近記錄</div>
+      <div id="txn-list-home"></div>
+    </div>
+
+    <!-- Transactions page -->
+    <div class="page" id="page-txns">
+      <div class="month-header">
+        <span class="month-label" id="month-label2"></span>
+        <div class="month-nav">
+          <button onclick="changeMonth(-1)">‹</button>
+          <button onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div id="txn-list-all"></div>
+    </div>
+
+    <!-- Accounts page -->
+    <div class="page" id="page-accounts">
+      <div class="sec-title">帳戶餘額</div>
+      <div class="acct-grid" id="acct-grid"></div>
+    </div>
+
+    <!-- Stats page -->
+    <div class="page" id="page-stats">
+      <div class="month-header">
+        <span class="month-label" id="month-label3"></span>
+        <div class="month-nav">
+          <button onclick="changeMonth(-1)">‹</button>
+          <button onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="sec-title">支出類別</div>
+      <div id="stats-cats"></div>
+    </div>
+
+    <!-- Settings page -->
+    <div class="page" id="page-settings">
+      <div class="setting-group-title">AI 設定</div>
+      <div class="setting-group">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Gemini API Key</div>
+            <div class="setting-sub">語音 AI 解析需要此金鑰</div>
+          </div>
+          <input type="password" id="api-key-input" placeholder="AIza..." />
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">儲存金鑰</div>
+            <div class="setting-sub">存在本機 localStorage</div>
+          </div>
+          <button class="action-btn green" onclick="saveApiKey()">儲存</button>
+        </div>
+      </div>
+
+      <div class="setting-group-title" style="margin-top:20px;">匯出資料</div>
+      <div class="setting-group">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">匯出全部記錄</div>
+            <div class="setting-sub">下載 CSV 格式（可用 Excel 開啟）</div>
+          </div>
+          <button class="action-btn blue" onclick="exportCSV('all')">CSV</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">匯出本月記錄</div>
+            <div class="setting-sub" id="export-month-label"></div>
+          </div>
+          <button class="action-btn blue" onclick="exportCSV('month')">CSV</button>
+        </div>
+      </div>
+
+      <div class="setting-group-title" style="margin-top:20px;">資料管理</div>
+      <div class="setting-group">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">清除所有記錄</div>
+            <div class="setting-sub">無法復原，請謹慎操作</div>
+          </div>
+          <button class="action-btn red" onclick="clearAll()">清除</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;color:var(--text3);font-size:11px;padding:24px 0 8px;">
+        記帳本 v1.0 · 資料存於本機
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom nav -->
+  <div id="bottomnav">
+    <div class="nav-item active" id="nav-home" onclick="showPage('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      總覽
+    </div>
+    <div class="nav-item" id="nav-txns" onclick="showPage('txns')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      明細
+    </div>
+    <div class="nav-item" id="nav-accounts" onclick="showPage('accounts')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+      帳戶
+    </div>
+    <div class="nav-item" id="nav-stats" onclick="showPage('stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      統計
+    </div>
+    <div class="nav-item" id="nav-settings" onclick="showPage('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      設定
+    </div>
+  </div>
+</div>
+
+<!-- Mic FAB -->
+<button id="mic-fab" onclick="toggleVoiceModal()" aria-label="語音記帳">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+</button>
+
+<!-- Voice modal -->
+<div id="voice-modal">
+  <div class="voice-sheet">
+    <div class="voice-status" id="voice-status">點擊麥克風開始說話</div>
+    <div class="voice-wave idle" id="voice-wave">
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+    </div>
+    <div class="voice-transcript placeholder" id="voice-transcript">「昨天午餐花了 280 用信用卡」</div>
+    <div class="ai-result" id="ai-result">
+      <div class="ai-result-row"><span class="air-label">類型</span><span class="air-val" id="air-type"></span></div>
+      <div class="ai-result-row"><span class="air-label">金額</span><span class="air-val green" id="air-amount"></span></div>
+      <div class="ai-result-row"><span class="air-label">帳戶</span><span class="air-val" id="air-account"></span></div>
+      <div class="ai-result-row"><span class="air-label">類別</span><span class="air-val" id="air-category"></span></div>
+      <div class="ai-result-row"><span class="air-label">備註</span><span class="air-val" id="air-note"></span></div>
+      <div class="ai-result-row"><span class="air-label">日期</span><span class="air-val" id="air-date"></span></div>
+    </div>
+    <div class="voice-actions" id="voice-actions">
+      <button class="v-btn cancel" onclick="closeVoiceModal()">取消</button>
+      <button class="v-btn mic" id="mic-btn" onclick="toggleRecording()">開始錄音</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div id="edit-modal">
+  <div class="edit-sheet">
+    <h3 id="edit-title">新增記帳</h3>
+    <div class="type-row">
+      <button class="type-chip active-expense" id="chip-expense" onclick="setEditType('expense')">支出</button>
+      <button class="type-chip" id="chip-income" onclick="setEditType('income')">收入</button>
+      <button class="type-chip" id="chip-transfer" onclick="setEditType('transfer')">轉帳</button>
+    </div>
+    <div class="form-field">
+      <label>金額</label>
+      <input type="number" id="e-amount" inputmode="decimal" placeholder="0" />
+    </div>
+    <div class="form-field">
+      <label>帳戶</label>
+      <select id="e-account"></select>
+    </div>
+    <div class="form-field" id="e-toacct-wrap" style="display:none">
+      <label>轉入帳戶</label>
+      <select id="e-to-account"></select>
+    </div>
+    <div class="form-field">
+      <label>類別</label>
+      <select id="e-category"></select>
+    </div>
+    <div class="form-field">
+      <label>備註</label>
+      <input type="text" id="e-note" placeholder="選填" />
+    </div>
+    <div class="form-field">
+      <label>日期</label>
+      <input type="date" id="e-date" />
+    </div>
+    <div class="edit-actions">
+      <button class="e-btn cancel" onclick="closeEditModal()">取消</button>
+      <button class="e-btn del" id="e-del-btn" onclick="deleteTxn()" style="display:none">刪除</button>
+      <button class="e-btn save" onclick="saveTxn()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ─── Data ─── */
+const ACCOUNTS = [
+  {id:'cash',   name:'現金',   emoji:'💵', tag:'台幣', cur:'TWD'},
+  {id:'ctbc',   name:'中信台幣', emoji:'🏦', tag:'台幣', cur:'TWD'},
+  {id:'usd',    name:'美元帳戶', emoji:'💱', tag:'外幣', cur:'USD'},
+  {id:'cc',     name:'信用卡',  emoji:'💳', tag:'信用卡', cur:'TWD'},
+  {id:'easycard',name:'悠遊卡', emoji:'🚌', tag:'儲值卡', cur:'TWD'},
+];
+const CATS = {
+  expense:['餐飲','交通','購物','娛樂','住宿','醫療','日用品','教育','其他'],
+  income: ['薪資','獎金','投資','副業','其他'],
+  transfer:['帳戶轉帳'],
+};
+const CAT_COLORS = ['#22d37a','#4da3ff','#f5a623','#ff5c5c','#b06cff','#ff9f43','#1dd1a1','#ff6b9d','#8a90a8'];
+const USD_RATE = 32;
+
+let txns = [];
+let balances = {};
+let currentMonth = new Date().toISOString().slice(0,7);
+let editingId = null;
+let editType = 'expense';
+let isRecording = false;
+let recognition = null;
+let voiceTranscript = '';
+let parsedTxn = null;
+
+/* ─── Init ─── */
+function init() {
+  loadData();
+  renderAll();
+  document.getElementById('api-key-input').value = localStorage.getItem('gemini_key') || '';
+}
+
+function loadData() {
+  try { txns = JSON.parse(localStorage.getItem('ledger_txns') || '[]'); } catch(e){ txns=[]; }
+  try { balances = JSON.parse(localStorage.getItem('ledger_balances') || '{}'); } catch(e){ balances={}; }
+  // Init missing balances
+  ACCOUNTS.forEach(a => { if(balances[a.id] == null) balances[a.id] = 0; });
+}
+
+function saveData() {
+  localStorage.setItem('ledger_txns', JSON.stringify(txns));
+  localStorage.setItem('ledger_balances', JSON.stringify(balances));
+}
+
+/* ─── Format ─── */
+function fmtMoney(n, cur='TWD') {
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if(cur==='USD') return sign+'US$'+abs.toFixed(2);
+  return sign+'NT$'+Math.round(abs).toLocaleString();
+}
+function fmtDate(d) {
+  const dt = new Date(d+'T00:00:00');
+  return `${dt.getMonth()+1}/${dt.getDate()}`;
+}
+function monthLabel(ym) {
+  const [y,m] = ym.split('-');
+  return `${y} 年 ${parseInt(m)} 月`;
+}
+function todayStr() { return new Date().toISOString().slice(0,10); }
+
+/* ─── Navigation ─── */
+let curPage = 'home';
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  curPage = p;
+  renderAll();
+}
+
+function changeMonth(delta) {
+  const [y,m] = currentMonth.split('-').map(Number);
+  const d = new Date(y, m-1+delta, 1);
+  currentMonth = d.toISOString().slice(0,7);
+  renderAll();
+}
+
+/* ─── Render ─── */
+function renderAll() {
+  const lbl = monthLabel(currentMonth);
+  ['month-label','month-label2','month-label3'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.textContent = lbl;
+  });
+  const eml = document.getElementById('export-month-label');
+  if(eml) eml.textContent = lbl;
+
+  renderSummary();
+  renderTxnListHome();
+  renderTxnListAll();
+  renderAccounts();
+  renderStats();
+}
+
+function monthTxns() {
+  return txns.filter(t=>t.date.startsWith(currentMonth));
+}
+
+function renderSummary() {
+  const mt = monthTxns();
+  const income  = mt.filter(t=>t.type==='income').reduce((s,t)=>s+t.twdAmt,0);
+  const expense = mt.filter(t=>t.type==='expense').reduce((s,t)=>s+t.twdAmt,0);
+  const net = income - expense;
+  document.getElementById('s-income').textContent  = '+' + fmtMoney(income);
+  document.getElementById('s-expense').textContent = '-' + fmtMoney(expense);
+  const nel = document.getElementById('s-net');
+  nel.textContent = (net>=0?'+':'-') + fmtMoney(Math.abs(net));
+  nel.className = 's-val net ' + (net>=0?'pos':'neg');
+  document.getElementById('s-net-sub').textContent = net>=0 ? '本月結餘' : '本月超支';
+}
+
+function txnHTML(t) {
+  const a = ACCOUNTS.find(x=>x.id===t.account);
+  const sign = t.type==='income' ? '+' : t.type==='transfer' ? '' : '-';
+  const amt = fmtMoney(t.amount, a?.cur||'TWD');
+  const typeLabel = {expense:'支出',income:'收入',transfer:'轉帳'}[t.type];
+  return `<div class="txn-row" onclick="openEditModal('${t.id}')">
+    <div class="txn-icon ${t.type}">${catEmoji(t.category)}</div>
+    <div class="txn-body">
+      <div class="txn-name">${t.note||t.category}</div>
+      <div class="txn-meta">${fmtDate(t.date)} · ${a?.name||''} · ${t.category}</div>
+    </div>
+    <div class="txn-amt ${t.type}">${sign}${amt}</div>
+  </div>`;
+}
+
+function catEmoji(cat) {
+  const map={
+    '餐飲':'🍱','交通':'🚌','購物':'🛍','娛樂':'🎮','住宿':'🏠',
+    '醫療':'💊','日用品':'🧴','教育':'📚','薪資':'💰','獎金':'🎁',
+    '投資':'📈','副業':'💼','帳戶轉帳':'🔄','其他':'📌',
+  };
+  return map[cat]||'📌';
+}
+
+function renderTxnListHome() {
+  const el = document.getElementById('txn-list-home');
+  const recent = [...monthTxns()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+  if(!recent.length){ el.innerHTML='<div class="empty-state"><div class="e-icon">🎤</div><p>本月尚無記錄<br>點擊麥克風開始語音記帳</p></div>'; return; }
+  el.innerHTML = recent.map(txnHTML).join('');
+}
+
+function renderTxnListAll() {
+  const el = document.getElementById('txn-list-all');
+  const list = [...monthTxns()].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  if(!list.length){ el.innerHTML='<div class="empty-state"><div class="e-icon">📋</div><p>本月尚無記錄</p></div>'; return; }
+  // Group by date
+  const groups = {};
+  list.forEach(t=>{ (groups[t.date]=groups[t.date]||[]).push(t); });
+  el.innerHTML = Object.entries(groups).sort((a,b)=>b[0].localeCompare(a[0])).map(([date,ts])=>`
+    <div class="txn-group-date">${date.slice(5).replace('-','/')} (${['日','一','二','三','四','五','六'][new Date(date+'T00:00:00').getDay()]})</div>
+    ${ts.map(txnHTML).join('')}
+  `).join('');
+}
+
+function renderAccounts() {
+  const el = document.getElementById('acct-grid');
+  el.innerHTML = ACCOUNTS.map(a=>{
+    const b = balances[a.id]||0;
+    return `<div class="acct-card">
+      <div class="acct-emoji">${a.emoji}</div>
+      <div class="acct-name">${a.name}</div>
+      <div class="acct-tag">${a.tag}</div>
+      <div class="acct-balance ${b<0?'neg':'pos'}">${fmtMoney(b,a.cur)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const el = document.getElementById('stats-cats');
+  const mt = monthTxns().filter(t=>t.type==='expense');
+  if(!mt.length){ el.innerHTML='<div class="empty-state"><div class="e-icon">📊</div><p>本月尚無支出記錄</p></div>'; return; }
+  const cats = {};
+  mt.forEach(t=>{ cats[t.category]=(cats[t.category]||0)+t.twdAmt; });
+  const sorted = Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  const max = sorted[0][1];
+  el.innerHTML = sorted.map(([cat,amt],i)=>`
+    <div class="cat-bar-row">
+      <div class="cat-name">${cat}</div>
+      <div class="cat-track"><div class="cat-fill" style="width:${(amt/max*100).toFixed(1)}%;background:${CAT_COLORS[i%CAT_COLORS.length]}"></div></div>
+      <div class="cat-amt">${fmtMoney(amt)}</div>
+    </div>
+  `).join('');
+}
+
+/* ─── Edit Modal ─── */
+function openEditModal(id) {
+  editingId = id;
+  const t = id ? txns.find(x=>x.id==id) : null;
+  editType = t?.type || 'expense';
+  document.getElementById('edit-title').textContent = id ? '編輯記帳' : '新增記帳';
+  document.getElementById('e-del-btn').style.display = id ? 'block' : 'none';
+  setEditType(editType, false);
+  // Populate
+  const amt = t?.amount||'';
+  document.getElementById('e-amount').value = amt;
+  document.getElementById('e-note').value = t?.note||'';
+  document.getElementById('e-date').value = t?.date||todayStr();
+  // Account selects
+  const acctHTML = ACCOUNTS.map(a=>`<option value="${a.id}">${a.emoji} ${a.name}</option>`).join('');
+  document.getElementById('e-account').innerHTML = acctHTML;
+  document.getElementById('e-to-account').innerHTML = acctHTML;
+  if(t) {
+    document.getElementById('e-account').value = t.account;
+    if(t.toAccount) document.getElementById('e-to-account').value = t.toAccount;
+  }
+  populateCatSelect(editType, t?.category);
+  document.getElementById('edit-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('e-amount').focus(),300);
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+  editingId = null;
+}
+
+function setEditType(type, focus=true) {
+  editType = type;
+  ['expense','income','transfer'].forEach(t=>{
+    const c = document.getElementById('chip-'+t);
+    c.className = 'type-chip' + (t===type?' active-'+t:'');
+  });
+  document.getElementById('e-toacct-wrap').style.display = type==='transfer'?'block':'none';
+  populateCatSelect(type);
+}
+
+function populateCatSelect(type, selected) {
+  const cats = CATS[type]||CATS.expense;
+  const sel = document.getElementById('e-category');
+  sel.innerHTML = cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(selected && cats.includes(selected)) sel.value = selected;
+}
+
+function saveTxn() {
+  const amount = parseFloat(document.getElementById('e-amount').value);
+  if(!amount||amount<=0){ toast('請輸入有效金額'); return; }
+  const account = document.getElementById('e-account').value;
+  const toAccount = document.getElementById('e-to-account').value;
+  const category = document.getElementById('e-category').value;
+  const note = document.getElementById('e-note').value.trim();
+  const date = document.getElementById('e-date').value;
+  const acctObj = ACCOUNTS.find(a=>a.id===account);
+  const twdAmt = acctObj?.cur==='USD' ? amount*USD_RATE : amount;
+
+  if(editingId) {
+    // Reverse old txn effect on balances
+    const old = txns.find(x=>x.id==editingId);
+    if(old) reverseBalance(old);
+    const idx = txns.findIndex(x=>x.id==editingId);
+    const updated = {id:editingId,type:editType,amount,twdAmt,account,toAccount,category,note,date};
+    txns[idx] = updated;
+    applyBalance(updated);
+  } else {
+    const newT = {id:Date.now(),type:editType,amount,twdAmt,account,toAccount,category,note,date};
+    txns.push(newT);
+    applyBalance(newT);
+  }
+  saveData();
+  closeEditModal();
+  renderAll();
+  toast(editingId ? '已更新' : '已儲存 ✓');
+}
+
+function deleteTxn() {
+  if(!editingId) return;
+  if(!confirm('確定要刪除這筆記錄？')) return;
+  const t = txns.find(x=>x.id==editingId);
+  if(t) reverseBalance(t);
+  txns = txns.filter(x=>x.id!=editingId);
+  saveData();
+  closeEditModal();
+  renderAll();
+  toast('已刪除');
+}
+
+function applyBalance(t) {
+  if(t.type==='expense')   balances[t.account] -= t.amount;
+  else if(t.type==='income') balances[t.account] += t.amount;
+  else if(t.type==='transfer') {
+    balances[t.account] -= t.amount;
+    if(t.toAccount) balances[t.toAccount] = (balances[t.toAccount]||0) + t.amount;
+  }
+}
+function reverseBalance(t) {
+  if(t.type==='expense')   balances[t.account] += t.amount;
+  else if(t.type==='income') balances[t.account] -= t.amount;
+  else if(t.type==='transfer') {
+    balances[t.account] += t.amount;
+    if(t.toAccount) balances[t.toAccount] = (balances[t.toAccount]||0) - t.amount;
+  }
+}
+
+/* ─── Voice ─── */
+function toggleVoiceModal() {
+  const modal = document.getElementById('voice-modal');
+  if(modal.classList.contains('open')) closeVoiceModal();
+  else openVoiceModal();
+}
+function openVoiceModal() {
+  voiceTranscript = '';
+  parsedTxn = null;
+  updateVoiceUI('idle');
+  document.getElementById('voice-modal').classList.add('open');
+}
+function closeVoiceModal() {
+  stopRecording();
+  document.getElementById('voice-modal').classList.remove('open');
+}
+
+function updateVoiceUI(state, text='') {
+  const statusEl = document.getElementById('voice-status');
+  const transcriptEl = document.getElementById('voice-transcript');
+  const waveEl = document.getElementById('voice-wave');
+  const micBtn = document.getElementById('mic-btn');
+  const actionsEl = document.getElementById('voice-actions');
+  const aiResult = document.getElementById('ai-result');
+
+  if(state==='idle') {
+    statusEl.textContent = '點擊麥克風開始說話';
+    transcriptEl.className='voice-transcript placeholder';
+    transcriptEl.textContent='「昨天午餐花了 280 用信用卡」';
+    waveEl.className='voice-wave idle';
+    micBtn.textContent='開始錄音'; micBtn.className='v-btn mic';
+    actionsEl.innerHTML=`<button class="v-btn cancel" onclick="closeVoiceModal()">取消</button><button class="v-btn mic" id="mic-btn" onclick="toggleRecording()">開始錄音</button>`;
+    aiResult.classList.remove('show');
+  } else if(state==='recording') {
+    statusEl.textContent = '聆聽中… 說完後點擊停止';
+    transcriptEl.className='voice-transcript';
+    transcriptEl.textContent=text||'…';
+    waveEl.className='voice-wave';
+    actionsEl.innerHTML=`<button class="v-btn cancel" onclick="closeVoiceModal()">取消</button><button class="v-btn mic recording" id="mic-btn" onclick="toggleRecording()">停止</button>`;
+    aiResult.classList.remove('show');
+  } else if(state==='processing') {
+    statusEl.textContent = 'AI 解析中…';
+    transcriptEl.className='voice-transcript';
+    transcriptEl.textContent=voiceTranscript;
+    waveEl.className='voice-wave idle';
+    actionsEl.innerHTML=`<button class="v-btn cancel" onclick="closeVoiceModal()">取消</button><button class="v-btn mic" disabled>解析中…</button>`;
+  } else if(state==='done') {
+    statusEl.textContent = '解析完成，確認後儲存';
+    transcriptEl.className='voice-transcript';
+    transcriptEl.textContent=voiceTranscript;
+    waveEl.className='voice-wave idle';
+    actionsEl.innerHTML=`<button class="v-btn cancel" onclick="closeVoiceModal()">取消</button><button class="v-btn mic" id="mic-btn" onclick="toggleRecording()">重新錄音</button><button class="v-btn confirm" onclick="confirmVoiceTxn()">儲存 ✓</button>`;
+  } else if(state==='error') {
+    statusEl.textContent = text||'發生錯誤，請重試';
+    waveEl.className='voice-wave idle';
+    actionsEl.innerHTML=`<button class="v-btn cancel" onclick="closeVoiceModal()">取消</button><button class="v-btn mic" id="mic-btn" onclick="toggleRecording()">重新錄音</button>`;
+  }
+}
+
+function toggleRecording() {
+  if(isRecording) stopRecording();
+  else startRecording();
+}
+
+function startRecording() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition){ toast('此瀏覽器不支援語音辨識，請使用 Chrome'); return; }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'zh-TW';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  isRecording = true;
+  document.getElementById('mic-fab').classList.add('recording');
+  updateVoiceUI('recording');
+
+  recognition.onresult = (e) => {
+    let interim='', final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    const current = (voiceTranscript+final+interim).trim();
+    updateVoiceUI('recording', current||'…');
+    if(final) voiceTranscript += final;
+  };
+  recognition.onend = () => {
+    isRecording = false;
+    document.getElementById('mic-fab').classList.remove('recording');
+    if(voiceTranscript.trim()) parseWithGemini(voiceTranscript.trim());
+    else updateVoiceUI('idle');
+  };
+  recognition.onerror = (e) => {
+    isRecording = false;
+    document.getElementById('mic-fab').classList.remove('recording');
+    if(e.error==='no-speech') updateVoiceUI('error','沒有偵測到語音，請重試');
+    else if(e.error==='not-allowed') updateVoiceUI('error','麥克風權限被拒絕');
+    else updateVoiceUI('error','語音辨識錯誤: '+e.error);
+  };
+  recognition.start();
+}
+
+function stopRecording() {
+  if(recognition) { recognition.stop(); recognition=null; }
+  isRecording = false;
+  document.getElementById('mic-fab').classList.remove('recording');
+}
+
+async function parseWithGemini(text) {
+  const apiKey = localStorage.getItem('gemini_key');
+  if(!apiKey){
+    toast('請先在設定頁輸入 Gemini API Key');
+    updateVoiceUI('error','未設定 API Key，請前往設定頁');
+    return;
+  }
+  updateVoiceUI('processing');
+  const today = todayStr();
+  const acctList = ACCOUNTS.map(a=>`${a.id}(${a.name})`).join(',');
+  const prompt = `你是記帳助理，請從以下語音轉文字中提取記帳資訊，回傳 JSON。
+
+今天日期: ${today}
+可用帳戶ID: ${acctList}
+支出類別: ${CATS.expense.join(',')}
+收入類別: ${CATS.income.join(',')}
+
+用戶說:「${text}」
+
+請回傳以下 JSON（只回傳 JSON，不要其他文字）:
+{
+  "type": "expense|income|transfer",
+  "amount": 數字,
+  "account": "帳戶ID",
+  "toAccount": "帳戶ID（轉帳時填）",
+  "category": "類別",
+  "note": "備註",
+  "date": "YYYY-MM-DD"
+}
+
+判斷規則:
+- 「昨天」=前一天，「上週」=7天前，以此類推
+- 沒提到帳戶時，預設 cash
+- 信用卡相關消費 → cc
+- 捷運/公車/悠遊卡 → easycard
+- 美元/外幣 → usd
+- 薪水/薪資 → ctbc + income
+- 轉帳/匯款 → transfer`;
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+    });
+    if(!res.ok){
+      const err = await res.json();
+      throw new Error(err.error?.message||'API 錯誤 '+res.status);
+    }
+    const data = await res.json();
+    let raw = data.candidates?.[0]?.content?.parts?.[0]?.text||'';
+    raw = raw.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(raw);
+    parsedTxn = parsed;
+    showAiResult(parsed);
+    updateVoiceUI('done');
+  } catch(e) {
+    console.error(e);
+    updateVoiceUI('error','AI 解析失敗: '+e.message);
+  }
+}
+
+function showAiResult(p) {
+  const typeMap = {expense:'支出',income:'收入',transfer:'轉帳'};
+  const acctName = a => ACCOUNTS.find(x=>x.id===a)?.name||a||'—';
+  const acctObj = ACCOUNTS.find(x=>x.id===p.account);
+  document.getElementById('air-type').textContent = typeMap[p.type]||p.type;
+  document.getElementById('air-amount').textContent = fmtMoney(p.amount, acctObj?.cur||'TWD');
+  document.getElementById('air-account').textContent = acctName(p.account);
+  document.getElementById('air-category').textContent = p.category||'—';
+  document.getElementById('air-note').textContent = p.note||'—';
+  document.getElementById('air-date').textContent = p.date||todayStr();
+  document.getElementById('ai-result').classList.add('show');
+}
+
+function confirmVoiceTxn() {
+  if(!parsedTxn){ toast('無解析結果'); return; }
+  const p = parsedTxn;
+  const acctObj = ACCOUNTS.find(a=>a.id===p.account)||ACCOUNTS[0];
+  const amount = parseFloat(p.amount)||0;
+  if(!amount){ toast('金額無效，請手動輸入'); return; }
+  const twdAmt = acctObj.cur==='USD' ? amount*USD_RATE : amount;
+  const newT = {
+    id: Date.now(),
+    type: p.type||'expense',
+    amount, twdAmt,
+    account: p.account||'cash',
+    toAccount: p.toAccount||'',
+    category: p.category||'其他',
+    note: p.note||'',
+    date: p.date||todayStr(),
+  };
+  txns.push(newT);
+  applyBalance(newT);
+  saveData();
+  closeVoiceModal();
+  renderAll();
+  toast('語音記帳成功 ✓');
+}
+
+/* ─── Export ─── */
+function openExportMenu() {
+  const choice = confirm(`匯出記錄\n\n確定：匯出本月（${monthLabel(currentMonth)}）\n取消：匯出全部記錄`);
+  exportCSV(choice ? 'month' : 'all');
+}
+
+function exportCSV(scope) {
+  const list = scope==='month' ? monthTxns() : txns;
+  if(!list.length){ toast('沒有可匯出的記錄'); return; }
+  const header = ['日期','類型','金額','幣別','帳戶','類別','備註','台幣換算'];
+  const typeMap = {expense:'支出',income:'收入',transfer:'轉帳'};
+  const rows = [...list].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{
+    const a = ACCOUNTS.find(x=>x.id===t.account);
+    return [
+      t.date,
+      typeMap[t.type]||t.type,
+      t.amount,
+      a?.cur||'TWD',
+      a?.name||t.account,
+      t.category,
+      t.note||'',
+      Math.round(t.twdAmt),
+    ];
+  });
+  const csv = '\uFEFF' + [header,...rows].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fname = scope==='month' ? `記帳_${currentMonth}.csv` : `記帳_全部_${todayStr()}.csv`;
+  a.href=url; a.download=fname; a.click();
+  URL.revokeObjectURL(url);
+  toast(`已下載 ${fname}`);
+}
+
+/* ─── Settings ─── */
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if(!key){ toast('請輸入 API Key'); return; }
+  localStorage.setItem('gemini_key', key);
+  toast('API Key 已儲存 ✓');
+}
+
+function clearAll() {
+  if(!confirm('確定要清除所有記帳記錄？此操作無法復原！')) return;
+  txns = [];
+  ACCOUNTS.forEach(a=>{ balances[a.id]=0; });
+  saveData();
+  renderAll();
+  toast('已清除所有記錄');
+}
+
+/* ─── Toast ─── */
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2200);
+}
+
+/* ─── Sample data ─── */
+function loadSampleData() {
+  if(txns.length>0) return;
+  const y = new Date().getFullYear(), m = String(new Date().getMonth()+1).padStart(2,'0');
+  const samples = [
+    {id:1,type:'expense',amount:320,twdAmt:320,account:'cc',category:'餐飲',note:'午餐',date:`${y}-${m}-03`},
+    {id:2,type:'expense',amount:180,twdAmt:180,account:'easycard',category:'交通',note:'捷運',date:`${y}-${m}-05`},
+    {id:3,type:'income',amount:50000,twdAmt:50000,account:'ctbc',category:'薪資',note:'5月薪資',date:`${y}-${m}-05`},
+    {id:4,type:'expense',amount:1200,twdAmt:1200,account:'cc',category:'購物',note:'網購',date:`${y}-${m}-08`},
+    {id:5,type:'transfer',amount:5000,twdAmt:5000,account:'ctbc',toAccount:'cash',category:'帳戶轉帳',note:'領現金',date:`${y}-${m}-10`},
+    {id:6,type:'expense',amount:50,twdAmt:1600,account:'usd',category:'娛樂',note:'Netflix',date:`${y}-${m}-15`},
+  ];
+  samples.forEach(t=>{ txns.push(t); applyBalance(t); });
+  saveData();
+}
+
+loadSampleData();
+init();
+</script>
+</body>
+</html>
